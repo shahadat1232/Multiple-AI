@@ -1,0 +1,278 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // Global safety net: default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isValidTimestamp(ts) {
+      return ts is timestamp && ts <= request.time;
+    }
+
+    function isValidAgentId(val) {
+      return val in ['FACEBOOK', 'YOUTUBE', 'EDITOR', 'CHIEF'];
+    }
+
+    function isValidPlatform(val) {
+      return val in ['FACEBOOK', 'YOUTUBE'];
+    }
+
+    function isValidLanguage(val) {
+      return val in ['en', 'bn', 'auto'];
+    }
+
+    function isValidAgentState(val) {
+      return val in ['STANDBY', 'LISTENING', 'THINKING', 'EXECUTING', 'REVIEWING', 'WAITING_FOR_APPROVAL', 'COMPLETED', 'ERROR'];
+    }
+
+    function isValidAgentProfile(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        isValidAgentId(data.agentId) &&
+        data.displayName is string && data.displayName.size() >= 1 && data.displayName.size() <= 40 &&
+        data.wakeWord is string && data.wakeWord.size() >= 2 && data.wakeWord.size() <= 40 &&
+        data.platform is string && data.platform.size() >= 1 && data.platform.size() <= 40 &&
+        data.voicePitch is number && data.voicePitch >= 0.5 && data.voicePitch <= 2.0 &&
+        data.voiceRate is number && data.voiceRate >= 0.5 && data.voiceRate <= 2.0 &&
+        isValidLanguage(data.language) &&
+        data.enabled is bool &&
+        isValidAgentState(data.state) &&
+        data.currentTask is string && data.currentTask.size() <= 300 &&
+        data.tasksCompleted is int && data.tasksCompleted >= 0 &&
+        data.tasksFailed is int && data.tasksFailed >= 0 &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAgentTask(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        isValidAgentId(data.assignedAgent) &&
+        (!('parentTaskId' in data) || (data.parentTaskId is string && data.parentTaskId.size() <= 128)) &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 160 &&
+        data.commandText is string && data.commandText.size() <= 1000 &&
+        data.status in ['QUEUED', 'RUNNING', 'NEEDS_REVISION', 'WAITING_FOR_APPROVAL', 'COMPLETED', 'FAILED', 'CANCELLED'] &&
+        data.platform in ['FACEBOOK', 'YOUTUBE', 'MEDIA', 'SYSTEM'] &&
+        (!('inputRef' in data) || (data.inputRef is string && data.inputRef.size() <= 300)) &&
+        (!('outputRef' in data) || (data.outputRef is string && data.outputRef.size() <= 300)) &&
+        (!('errorMessage' in data) || (data.errorMessage is string && data.errorMessage.size() <= 500)) &&
+        data.retryCount is int && data.retryCount >= 0 && data.retryCount <= 5 &&
+        (!('contentHash' in data) || (data.contentHash is string && data.contentHash.size() <= 128)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidDeliverable(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.title is string && data.title.size() >= 1 && data.title.size() <= 180 &&
+        data.body is string && data.body.size() <= 4000 &&
+        (!('tags' in data) || (data.tags is string && data.tags.size() <= 500)) &&
+        isValidPlatform(data.platform) &&
+        isValidAgentId(data.sourceAgent) &&
+        (!('mediaFilePath' in data) || (data.mediaFilePath is string && data.mediaFilePath.size() <= 500)) &&
+        (!('mediaMimeType' in data) || (data.mediaMimeType is string && data.mediaMimeType.size() <= 100)) &&
+        data.mediaValidated is bool &&
+        (!('mediaSummary' in data) || (data.mediaSummary is string && data.mediaSummary.size() <= 300)) &&
+        data.contentHash is string && data.contentHash.size() <= 128 &&
+        data.qualityState in ['PENDING_REVIEW', 'APPROVED', 'NEEDS_REVISION', 'REJECTED', 'PUBLISHING', 'PUBLISHED', 'FAILED'] &&
+        data.inspectionScore is int && data.inspectionScore >= 0 && data.inspectionScore <= 100 &&
+        data.inspectionNotes is string && data.inspectionNotes.size() <= 1500 &&
+        (!('revisionInstructions' in data) || (data.revisionInstructions is string && data.revisionInstructions.size() <= 1000)) &&
+        data.revisionCount is int && data.revisionCount >= 0 && data.revisionCount <= 5 &&
+        data.approvedByOwner is bool &&
+        (!('scheduledAtLabel' in data) || (data.scheduledAtLabel is string && data.scheduledAtLabel.size() <= 100)) &&
+        (!('publishError' in data) || (data.publishError is string && data.publishError.size() <= 500)) &&
+        (!('externalPostId' in data) || (data.externalPostId is string && data.externalPostId.size() <= 200)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidAuditLog(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.agentId in ['FACEBOOK', 'YOUTUBE', 'EDITOR', 'CHIEF', 'SYSTEM'] &&
+        data.eventType is string && data.eventType.size() >= 1 && data.eventType.size() <= 60 &&
+        data.severity in ['INFO', 'WARNING', 'ERROR', 'SUCCESS'] &&
+        data.summary is string && data.summary.size() >= 1 && data.summary.size() <= 500 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    function isValidSettings(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        data.wakeWordContinuous is bool &&
+        isValidLanguage(data.language) &&
+        data.requireOwnerApproval is bool &&
+        data.emergencyStopActive is bool &&
+        data.autonomousMode is bool &&
+        data.dailyTaskLimit is int && data.dailyTaskLimit >= 1 && data.dailyTaskLimit <= 200 &&
+        data.quietHoursStart is string && data.quietHoursStart.size() <= 10 &&
+        data.quietHoursEnd is string && data.quietHoursEnd.size() <= 10 &&
+        data.aiProvider is string && data.aiProvider.size() >= 1 && data.aiProvider.size() <= 80 &&
+        (!('externalRoutingUrl' in data) || (data.externalRoutingUrl is string && data.externalRoutingUrl.size() <= 300)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidConnection(data, userId, platformId) {
+      return data.userId is string && data.userId == userId &&
+        isValidPlatform(data.platform) && data.platform == platformId &&
+        data.accountName is string && data.accountName.size() <= 120 &&
+        data.targetId is string && data.targetId.size() <= 120 &&
+        data.status in ['DISCONNECTED', 'CONNECTED', 'EXPIRED', 'ERROR'] &&
+        data.permissionScope is string && data.permissionScope.size() <= 400 &&
+        (!('lastError' in data) || (data.lastError is string && data.lastError.size() <= 400)) &&
+        (!('lastCheckedAt' in data) || isValidTimestamp(data.lastCheckedAt)) &&
+        isValidTimestamp(data.createdAt) &&
+        isValidTimestamp(data.updatedAt);
+    }
+
+    function isValidTrend(data, userId) {
+      return data.userId is string && data.userId == userId &&
+        isValidPlatform(data.platform) &&
+        data.topic is string && data.topic.size() >= 1 && data.topic.size() <= 180 &&
+        data.sourceType in ['MEASURED_API', 'AI_SUGGESTION'] &&
+        data.rationale is string && data.rationale.size() <= 600 &&
+        data.contentAngle is string && data.contentAngle.size() <= 600 &&
+        data.competitionNote is string && data.competitionNote.size() <= 200 &&
+        isValidTimestamp(data.createdAt);
+    }
+
+    match /users/{userId} {
+      match /agents/{agentId} {
+        allow get: if isOwner(userId) && isValidId(agentId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(agentId) &&
+                         isValidAgentId(agentId) &&
+                         incoming().agentId == agentId &&
+                         incoming().keys().hasAll(['userId', 'agentId', 'displayName', 'wakeWord', 'platform', 'voicePitch', 'voiceRate', 'language', 'enabled', 'state', 'currentTask', 'tasksCompleted', 'tasksFailed', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'agentId', 'displayName', 'wakeWord', 'platform', 'voicePitch', 'voiceRate', 'language', 'enabled', 'state', 'currentTask', 'tasksCompleted', 'tasksFailed', 'createdAt', 'updatedAt']) &&
+                         isValidAgentProfile(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(agentId) &&
+                         isValidAgentProfile(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().agentId == existing().agentId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['wakeWord', 'voicePitch', 'voiceRate', 'language', 'enabled', 'state', 'currentTask', 'tasksCompleted', 'tasksFailed', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /tasks/{taskId} {
+        allow get: if isOwner(userId) && isValidId(taskId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         incoming().keys().hasAll(['userId', 'assignedAgent', 'title', 'commandText', 'status', 'platform', 'retryCount', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'assignedAgent', 'parentTaskId', 'title', 'commandText', 'status', 'platform', 'inputRef', 'outputRef', 'errorMessage', 'retryCount', 'contentHash', 'createdAt', 'updatedAt']) &&
+                         isValidAgentTask(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(taskId) &&
+                         isValidAgentTask(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().assignedAgent == existing().assignedAgent &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['status', 'outputRef', 'errorMessage', 'retryCount', 'contentHash', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(taskId);
+      }
+
+      match /deliverables/{deliverableId} {
+        allow get: if isOwner(userId) && isValidId(deliverableId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(deliverableId) &&
+                         incoming().keys().hasAll(['userId', 'title', 'body', 'platform', 'sourceAgent', 'mediaValidated', 'contentHash', 'qualityState', 'inspectionScore', 'inspectionNotes', 'revisionCount', 'approvedByOwner', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'title', 'body', 'tags', 'platform', 'sourceAgent', 'mediaFilePath', 'mediaMimeType', 'mediaValidated', 'mediaSummary', 'contentHash', 'qualityState', 'inspectionScore', 'inspectionNotes', 'revisionInstructions', 'revisionCount', 'approvedByOwner', 'scheduledAtLabel', 'publishError', 'externalPostId', 'createdAt', 'updatedAt']) &&
+                         isValidDeliverable(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         isValidId(deliverableId) &&
+                         isValidDeliverable(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().sourceAgent == existing().sourceAgent &&
+                         incoming().platform == existing().platform &&
+                         incoming().createdAt == existing().createdAt &&
+                         existing().qualityState != 'PUBLISHED' &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['title', 'body', 'tags', 'mediaFilePath', 'mediaMimeType', 'mediaValidated', 'mediaSummary', 'contentHash', 'qualityState', 'inspectionScore', 'inspectionNotes', 'revisionInstructions', 'revisionCount', 'approvedByOwner', 'scheduledAtLabel', 'publishError', 'externalPostId', 'updatedAt']);
+        allow delete: if isOwner(userId) && isValidId(deliverableId) && existing().qualityState != 'PUBLISHED';
+      }
+
+      match /auditLogs/{logId} {
+        allow get: if isOwner(userId) && isValidId(logId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(logId) &&
+                         incoming().keys().hasAll(['userId', 'agentId', 'eventType', 'severity', 'summary', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'agentId', 'eventType', 'severity', 'summary', 'createdAt']) &&
+                         isValidAuditLog(incoming(), userId);
+        allow update, delete: if false;
+      }
+
+      match /settings/{configId} {
+        allow get: if isOwner(userId) && configId == 'config';
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         configId == 'config' &&
+                         incoming().keys().hasAll(['userId', 'wakeWordContinuous', 'language', 'requireOwnerApproval', 'emergencyStopActive', 'autonomousMode', 'dailyTaskLimit', 'quietHoursStart', 'quietHoursEnd', 'aiProvider', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'wakeWordContinuous', 'language', 'requireOwnerApproval', 'emergencyStopActive', 'autonomousMode', 'dailyTaskLimit', 'quietHoursStart', 'quietHoursEnd', 'aiProvider', 'externalRoutingUrl', 'createdAt', 'updatedAt']) &&
+                         isValidSettings(incoming(), userId);
+        allow update: if isOwner(userId) &&
+                         configId == 'config' &&
+                         isValidSettings(incoming(), userId) &&
+                         incoming().userId == existing().userId &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['wakeWordContinuous', 'language', 'requireOwnerApproval', 'emergencyStopActive', 'autonomousMode', 'dailyTaskLimit', 'quietHoursStart', 'quietHoursEnd', 'aiProvider', 'externalRoutingUrl', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /connections/{platform} {
+        allow get: if isOwner(userId) && isValidPlatform(platform);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidPlatform(platform) &&
+                         incoming().keys().hasAll(['userId', 'platform', 'accountName', 'targetId', 'status', 'permissionScope', 'createdAt', 'updatedAt']) &&
+                         incoming().keys().hasOnly(['userId', 'platform', 'accountName', 'targetId', 'status', 'permissionScope', 'lastError', 'lastCheckedAt', 'createdAt', 'updatedAt']) &&
+                         isValidConnection(incoming(), userId, platform);
+        allow update: if isOwner(userId) &&
+                         isValidPlatform(platform) &&
+                         isValidConnection(incoming(), userId, platform) &&
+                         incoming().userId == existing().userId &&
+                         incoming().platform == existing().platform &&
+                         incoming().createdAt == existing().createdAt &&
+                         incoming().diff(existing()).affectedKeys().hasOnly(['accountName', 'targetId', 'status', 'permissionScope', 'lastError', 'lastCheckedAt', 'updatedAt']);
+        allow delete: if false;
+      }
+
+      match /trends/{trendId} {
+        allow get: if isOwner(userId) && isValidId(trendId);
+        allow list: if isOwner(userId);
+        allow create: if isOwner(userId) &&
+                         isValidId(trendId) &&
+                         incoming().keys().hasAll(['userId', 'platform', 'topic', 'sourceType', 'rationale', 'contentAngle', 'competitionNote', 'createdAt']) &&
+                         incoming().keys().hasOnly(['userId', 'platform', 'topic', 'sourceType', 'rationale', 'contentAngle', 'competitionNote', 'createdAt']) &&
+                         isValidTrend(incoming(), userId);
+        allow update: if false;
+        allow delete: if isOwner(userId) && isValidId(trendId);
+      }
+    }
+  }
+}

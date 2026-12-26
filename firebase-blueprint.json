@@ -1,0 +1,187 @@
+{
+  "entities": {
+    "AgentProfile": {
+      "title": "AgentProfile",
+      "description": "Configuration and live operational state for one of the four isolated Four-Mind AI voice agents.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Owner Firebase Auth UID." },
+        "agentId": { "type": "string", "enum": ["FACEBOOK", "YOUTUBE", "EDITOR", "CHIEF"] },
+        "displayName": { "type": "string" },
+        "wakeWord": { "type": "string" },
+        "platform": { "type": "string" },
+        "voicePitch": { "type": "number" },
+        "voiceRate": { "type": "number" },
+        "language": { "type": "string", "enum": ["en", "bn", "auto"] },
+        "enabled": { "type": "boolean" },
+        "state": {
+          "type": "string",
+          "enum": ["STANDBY", "LISTENING", "THINKING", "EXECUTING", "REVIEWING", "WAITING_FOR_APPROVAL", "COMPLETED", "ERROR"]
+        },
+        "currentTask": { "type": "string" },
+        "tasksCompleted": { "type": "integer" },
+        "tasksFailed": { "type": "integer" },
+        "createdAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." },
+        "updatedAt": { "type": "string", "format": "date-time", "description": "Server timestamp via FieldValue.serverTimestamp()." }
+      },
+      "required": ["userId", "agentId", "displayName", "wakeWord", "platform", "voicePitch", "voiceRate", "language", "enabled", "state", "currentTask", "tasksCompleted", "tasksFailed", "createdAt", "updatedAt"]
+    },
+    "AgentTask": {
+      "title": "AgentTask",
+      "description": "Structured task orchestration record executed by an isolated agent.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "assignedAgent": { "type": "string", "enum": ["FACEBOOK", "YOUTUBE", "EDITOR", "CHIEF"] },
+        "parentTaskId": { "type": "string" },
+        "title": { "type": "string" },
+        "commandText": { "type": "string" },
+        "status": {
+          "type": "string",
+          "enum": ["QUEUED", "RUNNING", "NEEDS_REVISION", "WAITING_FOR_APPROVAL", "COMPLETED", "FAILED", "CANCELLED"]
+        },
+        "platform": { "type": "string", "enum": ["FACEBOOK", "YOUTUBE", "MEDIA", "SYSTEM"] },
+        "inputRef": { "type": "string" },
+        "outputRef": { "type": "string" },
+        "errorMessage": { "type": "string" },
+        "retryCount": { "type": "integer" },
+        "contentHash": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "assignedAgent", "title", "commandText", "status", "platform", "retryCount", "createdAt", "updatedAt"]
+    },
+    "Deliverable": {
+      "title": "Deliverable",
+      "description": "Content package reviewed, approved, and optionally published exclusively by Chief Supervisor.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "title": { "type": "string" },
+        "body": { "type": "string" },
+        "tags": { "type": "string" },
+        "platform": { "type": "string", "enum": ["FACEBOOK", "YOUTUBE"] },
+        "sourceAgent": { "type": "string", "enum": ["FACEBOOK", "YOUTUBE", "EDITOR", "CHIEF"] },
+        "mediaFilePath": { "type": "string" },
+        "mediaMimeType": { "type": "string" },
+        "mediaValidated": { "type": "boolean" },
+        "mediaSummary": { "type": "string" },
+        "contentHash": { "type": "string" },
+        "qualityState": {
+          "type": "string",
+          "enum": ["PENDING_REVIEW", "APPROVED", "NEEDS_REVISION", "REJECTED", "PUBLISHING", "PUBLISHED", "FAILED"]
+        },
+        "inspectionScore": { "type": "integer" },
+        "inspectionNotes": { "type": "string" },
+        "revisionInstructions": { "type": "string" },
+        "revisionCount": { "type": "integer" },
+        "approvedByOwner": { "type": "boolean" },
+        "scheduledAtLabel": { "type": "string" },
+        "publishError": { "type": "string" },
+        "externalPostId": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "title", "body", "platform", "sourceAgent", "mediaValidated", "contentHash", "qualityState", "inspectionScore", "inspectionNotes", "revisionCount", "approvedByOwner", "createdAt", "updatedAt"]
+    },
+    "AuditLogEntry": {
+      "title": "AuditLogEntry",
+      "description": "Immutable compact system event and governance log entry.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "agentId": { "type": "string", "enum": ["FACEBOOK", "YOUTUBE", "EDITOR", "CHIEF", "SYSTEM"] },
+        "eventType": { "type": "string" },
+        "severity": { "type": "string", "enum": ["INFO", "WARNING", "ERROR", "SUCCESS"] },
+        "summary": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "agentId", "eventType", "severity", "summary", "createdAt"]
+    },
+    "AutomationSettings": {
+      "title": "AutomationSettings",
+      "description": "User-configurable voice, safety, governance, and routing settings.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "wakeWordContinuous": { "type": "boolean" },
+        "language": { "type": "string", "enum": ["en", "bn", "auto"] },
+        "requireOwnerApproval": { "type": "boolean" },
+        "emergencyStopActive": { "type": "boolean" },
+        "autonomousMode": { "type": "boolean" },
+        "dailyTaskLimit": { "type": "integer" },
+        "quietHoursStart": { "type": "string" },
+        "quietHoursEnd": { "type": "string" },
+        "aiProvider": { "type": "string" },
+        "externalRoutingUrl": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "wakeWordContinuous", "language", "requireOwnerApproval", "emergencyStopActive", "autonomousMode", "dailyTaskLimit", "quietHoursStart", "quietHoursEnd", "aiProvider", "createdAt", "updatedAt"]
+    },
+    "PlatformConnection": {
+      "title": "PlatformConnection",
+      "description": "OAuth authorization status metadata (never stores raw passwords or secret tokens).",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["FACEBOOK", "YOUTUBE"] },
+        "accountName": { "type": "string" },
+        "targetId": { "type": "string" },
+        "status": { "type": "string", "enum": ["DISCONNECTED", "CONNECTED", "EXPIRED", "ERROR"] },
+        "permissionScope": { "type": "string" },
+        "lastError": { "type": "string" },
+        "lastCheckedAt": { "type": "string", "format": "date-time" },
+        "createdAt": { "type": "string", "format": "date-time" },
+        "updatedAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "accountName", "targetId", "status", "permissionScope", "createdAt", "updatedAt"]
+    },
+    "TrendTopic": {
+      "title": "TrendTopic",
+      "description": "Content opportunity explicitly labeled as either MEASURED_API or AI_SUGGESTION.",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "platform": { "type": "string", "enum": ["FACEBOOK", "YOUTUBE"] },
+        "topic": { "type": "string" },
+        "sourceType": { "type": "string", "enum": ["MEASURED_API", "AI_SUGGESTION"] },
+        "rationale": { "type": "string" },
+        "contentAngle": { "type": "string" },
+        "competitionNote": { "type": "string" },
+        "createdAt": { "type": "string", "format": "date-time" }
+      },
+      "required": ["userId", "platform", "topic", "sourceType", "rationale", "contentAngle", "competitionNote", "createdAt"]
+    }
+  },
+  "firestore": {
+    "/users/{userId}/agents/{agentId}": {
+      "schema": { "$ref": "#/entities/AgentProfile" },
+      "description": "Isolated profiles and live state of the four AI voice agents."
+    },
+    "/users/{userId}/tasks/{taskId}": {
+      "schema": { "$ref": "#/entities/AgentTask" },
+      "description": "Structured task orchestration queue and history."
+    },
+    "/users/{userId}/deliverables/{deliverableId}": {
+      "schema": { "$ref": "#/entities/Deliverable" },
+      "description": "Content packages reviewed and approved by Chief Supervisor."
+    },
+    "/users/{userId}/auditLogs/{logId}": {
+      "schema": { "$ref": "#/entities/AuditLogEntry" },
+      "description": "Immutable system audit log entries."
+    },
+    "/users/{userId}/settings/{configId}": {
+      "schema": { "$ref": "#/entities/AutomationSettings" },
+      "description": "Automation, voice, governance, and routing configuration."
+    },
+    "/users/{userId}/connections/{platform}": {
+      "schema": { "$ref": "#/entities/PlatformConnection" },
+      "description": "Official Facebook and YouTube OAuth connection status metadata."
+    },
+    "/users/{userId}/trends/{trendId}": {
+      "schema": { "$ref": "#/entities/TrendTopic" },
+      "description": "Researched topics distinguishing measured API data from AI suggestions."
+    }
+  }
+}

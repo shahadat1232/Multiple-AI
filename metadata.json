@@ -1,0 +1,6 @@
+{
+  "name": "Four-Mind AI",
+  "description": "Voice-first four-agent social media management and content supervision platform powered by isolated AI voice agents.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
